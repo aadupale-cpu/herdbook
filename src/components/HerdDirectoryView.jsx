@@ -10,12 +10,14 @@ import {
 } from 'lucide-react';
 import {
   ANIMAL_STATUSES,
+  RECORD_TYPES,
   SEX_OPTIONS,
   SPECIES_LIST,
   buildHerdCSV,
   computeADG,
   formatAge,
   getAnimalAlerts,
+  getAnimalHeadcount,
   getLatestWeight,
   todayISO,
   triggerDownload,
@@ -51,6 +53,8 @@ export function HerdDirectoryView({
   const [form, setForm] = useState({
     earTag: '',
     name: '',
+    recordType: 'Individual',
+    headcount: '1',
     species: 'Cattle',
     breed: '',
     sex: 'Female',
@@ -112,10 +116,14 @@ export function HerdDirectoryView({
     e.preventDefault();
     if (!form.earTag.trim() || !form.name.trim()) return;
     const weightNum = parseFloat(form.initialWeightKg);
+    const parsedHeadcount =
+      form.recordType === 'Batch' ? Math.max(1, parseInt(form.headcount, 10) || 1) : 1;
     const newAnimal = {
       id: uid('ani'),
       earTag: form.earTag.trim().toUpperCase(),
       name: form.name.trim(),
+      recordType: form.recordType,
+      headcount: parsedHeadcount,
       species: form.species,
       breed: form.breed.trim() || 'Unspecified',
       sex: form.sex,
@@ -134,6 +142,8 @@ export function HerdDirectoryView({
     setForm({
       earTag: '',
       name: '',
+      recordType: 'Individual',
+      headcount: '1',
       species: 'Cattle',
       breed: '',
       sex: 'Female',
@@ -311,7 +321,12 @@ export function HerdDirectoryView({
                     className="cursor-pointer"
                   >
                     <td className="font-mono font-bold text-primary whitespace-nowrap">
-                      {a.earTag}
+                      <div>{a.earTag}</div>
+                      {a.recordType === 'Batch' && (
+                        <div className="text-[10px] font-mono font-semibold text-secondary">
+                          BATCH · {getAnimalHeadcount(a)} HEAD
+                        </div>
+                      )}
                     </td>
                     <td>
                       <div className="font-semibold text-primary">{a.name}</div>
@@ -382,26 +397,37 @@ export function HerdDirectoryView({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-[11px] font-mono font-semibold uppercase text-secondary mb-1">
-                    Ear Tag / ID *
+                    Record Type
                   </label>
-                  <input
-                    required
-                    value={form.earTag}
-                    onChange={(e) => setForm({ ...form, earTag: e.target.value })}
-                    placeholder="e.g. BOV-0108"
-                    className="hb-input font-mono"
-                  />
+                  <select
+                    value={form.recordType}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        recordType: e.target.value,
+                        headcount: e.target.value === 'Batch' ? '10' : '1',
+                      })
+                    }
+                    className="hb-input"
+                  >
+                    {RECORD_TYPES.map((rt) => (
+                      <option key={rt} value={rt}>
+                        {rt === 'Batch' ? 'Batch / Flock / Litter' : 'Individual Animal'}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-[11px] font-mono font-semibold uppercase text-secondary mb-1">
-                    Name / Call Sign *
+                    {form.recordType === 'Batch' ? 'Batch Headcount *' : 'Headcount'}
                   </label>
                   <input
-                    required
-                    value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    placeholder="e.g. Vega"
-                    className="hb-input"
+                    type="number"
+                    min="1"
+                    disabled={form.recordType !== 'Batch'}
+                    value={form.recordType === 'Batch' ? form.headcount : '1'}
+                    onChange={(e) => setForm({ ...form, headcount: e.target.value })}
+                    className="hb-input font-mono disabled:bg-surface disabled:text-secondary"
                   />
                 </div>
                 <div>
@@ -419,6 +445,33 @@ export function HerdDirectoryView({
                       </option>
                     ))}
                   </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-mono font-semibold uppercase text-secondary mb-1">
+                    Ear Tag / Flock ID *
+                  </label>
+                  <input
+                    required
+                    value={form.earTag}
+                    onChange={(e) => setForm({ ...form, earTag: e.target.value })}
+                    placeholder="e.g. BOV-0108 or PLT-0502"
+                    className="hb-input font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-mono font-semibold uppercase text-secondary mb-1">
+                    Name / Group Label *
+                  </label>
+                  <input
+                    required
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    placeholder="e.g. Vega or Layer Flock B"
+                    className="hb-input"
+                  />
                 </div>
               </div>
 

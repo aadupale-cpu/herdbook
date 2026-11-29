@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Boxes,
   GitBranch,
   HeartPulse,
   Plus,
@@ -11,19 +12,31 @@ import {
 } from 'lucide-react';
 import {
   ANIMAL_STATUSES,
+  HARVEST_CATEGORIES,
+  HARVEST_GRADES,
+  HARVEST_UNITS,
   HEALTH_TYPES,
   addDaysISO,
   computeADG,
   formatAge,
   formatDate,
+  formatQty,
   getAnimalAlerts,
+  getAnimalHeadcount,
   getLatestWeight,
+  getProductsForSpecies,
   getSortedWeights,
   isWithdrawalActive,
+  summarizeHarvests,
   todayISO,
   uid,
 } from '../data/herdModel.js';
-import { StatusBadge, animalStatusTone, breedingOutcomeTone } from './StatusBadge.jsx';
+import {
+  StatusBadge,
+  animalStatusTone,
+  breedingOutcomeTone,
+  harvestCategoryTone,
+} from './StatusBadge.jsx';
 import { WeightChart } from './WeightChart.jsx';
 
 export function AnimalDossierModal({
@@ -31,12 +44,15 @@ export function AnimalDossierModal({
   allAnimals,
   healthLogs,
   breedingLogs,
+  harvestLogs = [],
+  customHarvestProducts = {},
   onClose,
   onSelectAnimal,
   onUpdateAnimal,
   onDeleteAnimal,
   onAddWeight,
   onAddHealthLog,
+  onAddHarvestLog,
 }) {
   const [tab, setTab] = useState('overview');
   const today = todayISO();
@@ -55,6 +71,31 @@ export function AnimalDossierModal({
     vetOrTech: '',
     notes: '',
   });
+
+  const speciesProducts = useMemo(
+    () => getProductsForSpecies(animal?.species || 'Cattle', customHarvestProducts),
+    [animal?.species, customHarvestProducts]
+  );
+
+  const [harvestForm, setHarvestForm] = useState({
+    date: today,
+    productType: speciesProducts[0]?.name || 'Milk',
+    category: speciesProducts[0]?.category || 'Renewable / Live',
+    quantity: '',
+    unit: speciesProducts[0]?.defaultUnit || 'kg',
+    grade: 'Grade A / Prime',
+    notes: '',
+  });
+
+  useEffect(() => {
+    if (!speciesProducts.length) return;
+    setHarvestForm((prev) => ({
+      ...prev,
+      productType: speciesProducts[0].name,
+      category: speciesProducts[0].category,
+      unit: speciesProducts[0].defaultUnit,
+    }));
+  }, [animal?.id, speciesProducts]);
 
   const animalById = useMemo(
     () => Object.fromEntries(allAnimals.map((a) => [a.id, a])),
@@ -83,6 +124,10 @@ export function AnimalDossierModal({
   const animalBreeding = breedingLogs
     .filter((b) => b.damId === animal.id || b.sireId === animal.id)
     .sort((a, b) => String(b.matingDate).localeCompare(String(a.matingDate)));
+  const animalHarvests = harvestLogs
+    .filter((h) => h.animalId === animal.id)
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const harvestSummary = summarizeHarvests(animalHarvests, null, today);
   const alerts = getAnimalAlerts(animal, healthLogs, breedingLogs, today);
   const latestWeight = getLatestWeight(animal);
   const adg = computeADG(animal);
@@ -133,6 +178,25 @@ export function AnimalDossierModal({
     });
   };
 
+  const handleQuickHarvest = (e) => {
+    e.preventDefault();
+    const qty = parseFloat(harvestForm.quantity);
+    if (!onAddHarvestLog || !Number.isFinite(qty) || qty <= 0) return;
+    onAddHarvestLog({
+      id: uid('hv'),
+      date: harvestForm.date || today,
+      animalId: animal.id,
+      species: animal.species,
+      productType: harvestForm.productType,
+      category: harvestForm.category,
+      quantity: qty,
+      unit: harvestForm.unit,
+      grade: harvestForm.grade,
+      notes: harvestForm.notes.trim(),
+    });
+    setHarvestForm((prev) => ({ ...prev, quantity: '', notes: '' }));
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 bg-primary/55 flex items-center justify-center p-3 sm:p-5"
@@ -157,6 +221,7 @@ export function AnimalDossierModal({
               </span>
             </div>
             <div className="text-[11px] font-mono text-white/70 mt-0.5">
+              {animal.recordType === 'Batch' ? `Batch (${getAnimalHeadcount(animal)} head) · ` : ''}
               {animal.sex} · Age {formatAge(animal.dob, today)} · DOB {formatDate(animal.dob)} · {animal.paddock}
             </div>
           </div>
@@ -193,6 +258,7 @@ export function AnimalDossierModal({
             { id: 'weights', label: `Weight & ADG (${animal.weightHistory.length})`, icon: Scale },
             { id: 'health', label: `Health & Vet (${animalHealth.length})`, icon: Stethoscope },
             { id: 'breeding', label: `Breeding (${animalBreeding.length})`, icon: HeartPulse },
+            { id: 'harvest', label: `Harvests (${animalHarvests.length})`, icon: Boxes },
           ].map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
@@ -596,7 +662,7 @@ export function AnimalDossierModal({
                           <td>{b.method}</td>
                           <td className="font-mono text-xs">
                             {b.actualBirthDate
-                              ? `Born ${formatDate(b.actualBirthDate)}`
+                              ? `Born ${formatDate(b.actualBirthDate)}${b.liveBorn ? ` (${b.liveBorn} alive)` : ''}`
                               : `Due ${formatDate(b.expectedDueDate)}`}
                           </td>
                           <td>
@@ -608,6 +674,156 @@ export function AnimalDossierModal({
                   )}
                 </tbody>
               </table>
+            </div>
+          )}
+
+          {tab === 'harvest' && (
+            <div className="space-y-4">
+              {harvestSummary.totals.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {harvestSummary.totals.map((item) => (
+                    <div
+                      key={`${item.productType}_${item.unit}`}
+                      className="hb-panel-inset p-2.5 rounded-[3px]"
+                    >
+                      <div className="text-[10px] font-mono uppercase text-secondary truncate">
+                        {item.productType}
+                      </div>
+                      <div className="font-mono text-base font-bold text-primary mt-0.5">
+                        {formatQty(item.totalQty)}{' '}
+                        <span className="text-xs font-normal text-secondary">{item.unit}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {onAddHarvestLog && (
+                <form
+                  onSubmit={handleQuickHarvest}
+                  className="hb-panel-inset p-3 rounded-[3px] grid grid-cols-1 sm:grid-cols-6 gap-2.5 items-end"
+                >
+                  <div className="sm:col-span-2">
+                    <label className="block text-[10px] font-mono uppercase font-semibold text-secondary mb-1">
+                      Product ({animal.species})
+                    </label>
+                    <select
+                      value={harvestForm.productType}
+                      onChange={(e) => {
+                        const match = speciesProducts.find((p) => p.name === e.target.value);
+                        setHarvestForm({
+                          ...harvestForm,
+                          productType: e.target.value,
+                          category: match?.category || harvestForm.category,
+                          unit: match?.defaultUnit || harvestForm.unit,
+                        });
+                      }}
+                      className="hb-input"
+                    >
+                      {speciesProducts.map((p) => (
+                        <option key={p.name} value={p.name}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase font-semibold text-secondary mb-1">
+                      Quantity *
+                    </label>
+                    <input
+                      required
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      value={harvestForm.quantity}
+                      onChange={(e) =>
+                        setHarvestForm({ ...harvestForm, quantity: e.target.value })
+                      }
+                      placeholder="0.0"
+                      className="hb-input font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase font-semibold text-secondary mb-1">
+                      Unit
+                    </label>
+                    <select
+                      value={harvestForm.unit}
+                      onChange={(e) => setHarvestForm({ ...harvestForm, unit: e.target.value })}
+                      className="hb-input font-mono"
+                    >
+                      {HARVEST_UNITS.map((u) => (
+                        <option key={u} value={u}>
+                          {u}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase font-semibold text-secondary mb-1">
+                      Grade
+                    </label>
+                    <select
+                      value={harvestForm.grade}
+                      onChange={(e) => setHarvestForm({ ...harvestForm, grade: e.target.value })}
+                      className="hb-input"
+                    >
+                      {HARVEST_GRADES.map((g) => (
+                        <option key={g} value={g}>
+                          {g}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <button type="submit" className="hb-btn-primary w-full justify-center">
+                      <Plus className="w-3.5 h-3.5" />
+                      Log Yield
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="hb-panel rounded-[3px] overflow-hidden">
+                <table className="hb-table w-full border-collapse">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Product</th>
+                      <th>Category</th>
+                      <th>Quantity</th>
+                      <th>Grade</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {animalHarvests.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="text-center py-6 text-xs font-mono text-secondary">
+                          NO HARVEST LOGS FOR THIS ANIMAL / FLOCK
+                        </td>
+                      </tr>
+                    ) : (
+                      animalHarvests.map((h) => (
+                        <tr key={h.id}>
+                          <td className="font-mono whitespace-nowrap">{formatDate(h.date)}</td>
+                          <td className="font-semibold text-primary">{h.productType}</td>
+                          <td>
+                            <StatusBadge
+                              label={h.category === 'Terminal / Processing' ? 'Terminal' : 'Renewable'}
+                              tone={harvestCategoryTone(h.category)}
+                            />
+                          </td>
+                          <td className="font-mono font-bold">
+                            {formatQty(h.quantity)} {h.unit}
+                          </td>
+                          <td className="text-xs text-secondary">{h.grade}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </div>

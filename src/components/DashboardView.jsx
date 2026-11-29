@@ -2,24 +2,27 @@ import React, { useMemo } from 'react';
 import {
   Activity,
   AlertTriangle,
+  ArrowRight,
+  Boxes,
   CalendarClock,
   ClipboardList,
   HeartPulse,
   Plus,
-  Scale,
   ShieldAlert,
   Sprout,
   Stethoscope,
-  ArrowRight,
 } from 'lucide-react';
 import {
   SPECIES_LIST,
   computeADG,
   daysBetween,
   formatDate,
+  formatQty,
   getAnimalAlerts,
+  getAnimalHeadcount,
   getLatestWeight,
   isWithdrawalActive,
+  summarizeHarvests,
   todayISO,
 } from '../data/herdModel.js';
 import { StatusBadge } from './StatusBadge.jsx';
@@ -30,18 +33,23 @@ export function DashboardView({
   onSelectAnimal,
   onQuickAddAnimal,
   onQuickLogHealth,
+  onQuickLogHarvest,
 }) {
   const today = todayISO();
 
   const metrics = useMemo(() => {
-    const activeAnimals = state.animals.filter((a) => a.status === 'Active' || a.status === 'Quarantined');
+    const activeAnimals = state.animals.filter(
+      (a) => a.status === 'Active' || a.status === 'Quarantined'
+    );
+    const activeHeadcount = activeAnimals.reduce(
+      (sum, a) => sum + getAnimalHeadcount(a),
+      0
+    );
     const quarantinedCount = state.animals.filter((a) => a.status === 'Quarantined').length;
     const activeWithdrawals = state.healthLogs.filter((h) => isWithdrawalActive(h, today));
-    const activePregnancies = state.breedingLogs.filter((b) => b.outcome === 'Pregnant');
-
-    const upcomingCheckups = state.healthLogs
-      .filter((h) => h.nextDueDate && daysBetween(today, h.nextDueDate) <= 14)
-      .sort((a, b) => String(a.nextDueDate).localeCompare(String(b.nextDueDate)));
+    const activePregnancies = state.breedingLogs.filter(
+      (b) => b.outcome === 'Pregnant' || b.outcome === 'Incubating'
+    );
 
     const upcomingBirths = activePregnancies
       .filter((b) => b.expectedDueDate && daysBetween(today, b.expectedDueDate) <= 30)
@@ -55,30 +63,30 @@ export function DashboardView({
       }
     }
 
-    const adgValues = activeAnimals.map(computeADG).filter((v) => v !== null);
-    const avgAdg = adgValues.length
-      ? adgValues.reduce((sum, v) => sum + v, 0) / adgValues.length
-      : null;
+    const speciesCounts = SPECIES_LIST.map((sp) => {
+      const spActive = activeAnimals.filter((a) => a.species === sp);
+      const spAll = state.animals.filter((a) => a.species === sp);
+      return {
+        species: sp,
+        activeHeads: spActive.reduce((sum, a) => sum + getAnimalHeadcount(a), 0),
+        totalRecords: spAll.length,
+      };
+    }).filter((s) => s.totalRecords > 0);
 
-    const speciesCounts = SPECIES_LIST.map((sp) => ({
-      species: sp,
-      active: activeAnimals.filter((a) => a.species === sp).length,
-      total: state.animals.filter((a) => a.species === sp).length,
-    })).filter((s) => s.total > 0);
-
+    const harvest30d = summarizeHarvests(state.harvestLogs || [], 30, today);
     const readyCrops = state.crops.filter((c) => c.growthStatus === 'Ready').length;
 
     return {
-      activeCount: activeAnimals.length,
+      activeHeadcount,
+      activeRecords: activeAnimals.length,
       totalRegistry: state.animals.length,
       quarantinedCount,
       activeWithdrawalsCount: activeWithdrawals.length,
       activePregnanciesCount: activePregnancies.length,
-      upcomingCheckups,
       upcomingBirths,
       alertRows,
-      avgAdg,
       speciesCounts,
+      harvest30d,
       readyCrops,
     };
   }, [state, today]);
@@ -88,7 +96,7 @@ export function DashboardView({
     [state.animals]
   );
 
-  const maxSpeciesCount = Math.max(1, ...metrics.speciesCounts.map((s) => s.total));
+  const maxSpeciesHeads = Math.max(1, ...metrics.speciesCounts.map((s) => s.activeHeads));
 
   return (
     <div className="space-y-4">
@@ -100,13 +108,17 @@ export function DashboardView({
               OPERATIONS SUMMARY // {formatDate(today)}
             </div>
             <h1 className="text-base font-bold text-primary tracking-tight">
-              Herd Control &amp; Compliance Dashboard
+              Herd Control, Compliance &amp; Production Dashboard
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={onQuickAddAnimal} className="hb-btn-primary">
               <Plus className="w-3.5 h-3.5" />
               Register Animal
+            </button>
+            <button type="button" onClick={onQuickLogHarvest} className="hb-btn-secondary">
+              <Boxes className="w-3.5 h-3.5" />
+              Log Harvest
             </button>
             <button type="button" onClick={onQuickLogHealth} className="hb-btn-secondary">
               <Stethoscope className="w-3.5 h-3.5" />
@@ -124,10 +136,10 @@ export function DashboardView({
             </div>
             <div className="mt-1.5 flex items-baseline gap-2">
               <span className="text-2xl font-mono font-bold tabular-nums text-primary">
-                {metrics.activeCount}
+                {metrics.activeHeadcount}
               </span>
               <span className="text-xs font-mono text-secondary">
-                / {metrics.totalRegistry} registered
+                ({metrics.totalRegistry} profiles/flocks)
               </span>
             </div>
             <div className="mt-1 text-[11px] text-secondary">
@@ -165,7 +177,7 @@ export function DashboardView({
 
           <div className="p-4">
             <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-secondary">
-              <span>Active Pregnancies</span>
+              <span>Gestation &amp; Clutches</span>
               <HeartPulse className="w-4 h-4 text-primary" />
             </div>
             <div className="mt-1.5 flex items-baseline gap-2">
@@ -177,23 +189,25 @@ export function DashboardView({
               </span>
             </div>
             <div className="mt-1 text-[11px] text-secondary">
-              Tracked across Cattle, Swine, Goat
+              Multi-offspring births &amp; hatches
             </div>
           </div>
 
           <div className="p-4">
             <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-secondary">
-              <span>Mean Herd ADG</span>
-              <Scale className="w-4 h-4 text-primary" />
+              <span>30-Day Harvest Yields</span>
+              <Boxes className="w-4 h-4 text-primary" />
             </div>
             <div className="mt-1.5 flex items-baseline gap-2">
               <span className="text-2xl font-mono font-bold tabular-nums text-primary">
-                {metrics.avgAdg !== null ? `+${metrics.avgAdg.toFixed(2)}` : '—'}
+                {metrics.harvest30d.count}
               </span>
-              <span className="text-xs font-mono text-secondary">kg/day</span>
+              <span className="text-xs font-mono text-secondary">
+                ({metrics.harvest30d.totals.length} products)
+              </span>
             </div>
             <div className="mt-1 text-[11px] text-secondary">
-              {metrics.readyCrops} crop bed(s) ready to harvest
+              {metrics.harvest30d.renewableCount} live · {metrics.harvest30d.terminalCount} terminal
             </div>
           </div>
         </div>
@@ -201,69 +215,113 @@ export function DashboardView({
 
       {/* Main Two-Column Operations Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Left 7 cols: Active Alerts & Compliance Queue */}
-        <div className="lg:col-span-7 hb-panel rounded-[3px] overflow-hidden flex flex-col">
-          <div className="hb-chrome-bar px-4 py-2 flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-primary">
-              <AlertTriangle className="w-3.5 h-3.5 text-accent" />
-              Active Alerts &amp; Compliance Queue
+        {/* Left 7 cols: Alerts Queue + Recent Harvest Summary */}
+        <div className="lg:col-span-7 space-y-4">
+          <div className="hb-panel rounded-[3px] overflow-hidden flex flex-col">
+            <div className="hb-chrome-bar px-4 py-2 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-primary">
+                <AlertTriangle className="w-3.5 h-3.5 text-accent" />
+                Active Alerts &amp; Compliance Queue
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('health')}
+                className="text-[11px] font-mono font-semibold text-primary hover:underline inline-flex items-center gap-1"
+              >
+                Vet Logs <ArrowRight className="w-3 h-3" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('health')}
-              className="text-[11px] font-mono font-semibold text-primary hover:underline inline-flex items-center gap-1"
-            >
-              Vet Logs <ArrowRight className="w-3 h-3" />
-            </button>
+
+            <div className="divide-y divide-secondary/20">
+              {metrics.alertRows.length === 0 ? (
+                <div className="p-6 text-center text-xs font-mono text-secondary">
+                  NO ACTIVE COMPLIANCE OR HEALTH ALERTS
+                </div>
+              ) : (
+                metrics.alertRows.slice(0, 6).map((item, idx) => (
+                  <button
+                    key={`${item.animal.id}_${item.kind}_${idx}`}
+                    type="button"
+                    onClick={() => onSelectAnimal(item.animal.id)}
+                    className="w-full text-left px-4 py-2.5 hover:bg-surface/80 flex items-center justify-between gap-3 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-bold text-primary">
+                          {item.animal.earTag}
+                        </span>
+                        <span className="text-xs font-semibold text-primary truncate">
+                          {item.animal.name}
+                        </span>
+                        <span className="text-[11px] text-secondary">
+                          ({item.animal.species})
+                        </span>
+                      </div>
+                      <div className="text-xs text-secondary mt-0.5 truncate">
+                        {item.detail}
+                      </div>
+                    </div>
+                    <StatusBadge
+                      label={item.label}
+                      tone={item.severity === 'high' ? 'accentSolid' : 'accent'}
+                    />
+                  </button>
+                ))
+              )}
+            </div>
           </div>
 
-          <div className="divide-y divide-secondary/20">
-            {metrics.alertRows.length === 0 ? (
-              <div className="p-6 text-center text-xs font-mono text-secondary">
-                NO ACTIVE COMPLIANCE OR HEALTH ALERTS
+          {/* Recent Animal Harvest & Production Yields */}
+          <div className="hb-panel rounded-[3px] overflow-hidden">
+            <div className="hb-chrome-bar px-4 py-2 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-primary">
+                <Boxes className="w-3.5 h-3.5 text-primary" />
+                Recent Harvest &amp; Production Yields (30d)
               </div>
-            ) : (
-              metrics.alertRows.slice(0, 7).map((item, idx) => (
-                <button
-                  key={`${item.animal.id}_${item.kind}_${idx}`}
-                  type="button"
-                  onClick={() => onSelectAnimal(item.animal.id)}
-                  className="w-full text-left px-4 py-2.5 hover:bg-surface/80 flex items-center justify-between gap-3 transition-colors"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-primary">
-                        {item.animal.earTag}
-                      </span>
-                      <span className="text-xs font-semibold text-primary truncate">
-                        {item.animal.name}
-                      </span>
-                      <span className="text-[11px] text-secondary">
-                        ({item.animal.species})
-                      </span>
+              <button
+                type="button"
+                onClick={() => onNavigate('harvest')}
+                className="text-[11px] font-mono font-semibold text-primary hover:underline inline-flex items-center gap-1"
+              >
+                Harvest Ledger <ArrowRight className="w-3 h-3" />
+              </button>
+            </div>
+            <div className="p-3.5 grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {metrics.harvest30d.totals.length === 0 ? (
+                <div className="col-span-full text-center py-4 text-xs font-mono text-secondary">
+                  NO HARVEST YIELDS LOGGED IN PAST 30 DAYS
+                </div>
+              ) : (
+                metrics.harvest30d.totals.slice(0, 6).map((t) => (
+                  <div
+                    key={`${t.productType}_${t.unit}`}
+                    className="hb-panel-inset rounded-[3px] p-2.5"
+                  >
+                    <div className="text-[11px] font-semibold text-primary truncate">
+                      {t.productType}
                     </div>
-                    <div className="text-xs text-secondary mt-0.5 truncate">
-                      {item.detail}
+                    <div className="font-mono text-base font-bold tabular-nums text-primary mt-0.5">
+                      {formatQty(t.totalQty)}{' '}
+                      <span className="text-[11px] font-normal text-secondary">{t.unit}</span>
+                    </div>
+                    <div className="text-[10px] font-mono text-secondary truncate mt-0.5">
+                      {t.speciesList.join(', ')}
                     </div>
                   </div>
-                  <StatusBadge
-                    label={item.label}
-                    tone={item.severity === 'high' ? 'accentSolid' : 'accent'}
-                  />
-                </button>
-              ))
-            )}
+                ))
+              )}
+            </div>
           </div>
         </div>
 
-        {/* Right 5 cols: Species Breakdown + Upcoming Breeding */}
+        {/* Right 5 cols: Species Breakdown + Upcoming Deliveries + Crops */}
         <div className="lg:col-span-5 space-y-4">
           {/* Species Distribution Panel */}
           <div className="hb-panel rounded-[3px] overflow-hidden">
             <div className="hb-chrome-bar px-4 py-2 flex items-center justify-between">
               <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-primary">
                 <Activity className="w-3.5 h-3.5 text-primary" />
-                Herd Composition by Species
+                Active Headcount by Species
               </div>
               <button
                 type="button"
@@ -273,19 +331,21 @@ export function DashboardView({
                 Directory <ArrowRight className="w-3 h-3" />
               </button>
             </div>
-            <div className="p-4 space-y-3">
+            <div className="p-4 space-y-2.5">
               {metrics.speciesCounts.map((s) => (
                 <div key={s.species} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-semibold text-primary">{s.species}</span>
                     <span className="font-mono tabular-nums text-secondary">
-                      {s.active} active / {s.total} total
+                      {s.activeHeads} head · {s.totalRecords} record{s.totalRecords > 1 ? 's' : ''}
                     </span>
                   </div>
-                  <div className="h-2.5 bg-surface border border-secondary/30 rounded-[2px] overflow-hidden">
+                  <div className="h-2 bg-surface border border-secondary/30 rounded-[2px] overflow-hidden">
                     <div
                       className="h-full bg-primary"
-                      style={{ width: `${Math.round((s.active / maxSpeciesCount) * 100)}%` }}
+                      style={{
+                        width: `${Math.max(4, Math.round((s.activeHeads / maxSpeciesHeads) * 100))}%`,
+                      }}
                     />
                   </div>
                 </div>
@@ -293,12 +353,12 @@ export function DashboardView({
             </div>
           </div>
 
-          {/* Upcoming Births / Calving / Farrowing Panel */}
+          {/* Upcoming Deliveries & Hatches Panel */}
           <div className="hb-panel rounded-[3px] overflow-hidden">
             <div className="hb-chrome-bar px-4 py-2 flex items-center justify-between">
               <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-primary">
                 <CalendarClock className="w-3.5 h-3.5 text-primary" />
-                Upcoming Deliveries (≤ 30d)
+                Upcoming Births &amp; Hatches (≤ 30d)
               </div>
               <button
                 type="button"
@@ -311,7 +371,7 @@ export function DashboardView({
             <div className="divide-y divide-secondary/20">
               {metrics.upcomingBirths.length === 0 ? (
                 <div className="p-4 text-xs font-mono text-secondary text-center">
-                  NO DELIVERIES DUE WITHIN 30 DAYS
+                  NO DELIVERIES OR HATCHES DUE WITHIN 30 DAYS
                 </div>
               ) : (
                 metrics.upcomingBirths.map((br) => {
@@ -322,15 +382,15 @@ export function DashboardView({
                       key={br.id}
                       className="px-4 py-2.5 flex items-center justify-between gap-2 text-xs"
                     >
-                      <div>
+                      <div className="min-w-0">
                         <button
                           type="button"
                           onClick={() => dam && onSelectAnimal(dam.id)}
-                          className="font-mono font-bold text-primary hover:underline"
+                          className="font-mono font-bold text-primary hover:underline truncate block"
                         >
                           {dam ? `${dam.earTag} · ${dam.name}` : br.damId}
                         </button>
-                        <div className="text-[11px] text-secondary">
+                        <div className="text-[11px] text-secondary truncate">
                           {br.species} · {br.method} · Due {formatDate(br.expectedDueDate)}
                         </div>
                       </div>
@@ -413,10 +473,10 @@ export function DashboardView({
                       <td>{animal.species}</td>
                       <td className="text-secondary">{animal.paddock}</td>
                       <td className="font-mono tabular-nums">
-                        {latest ? `${latest.kg} kg` : '—'}
+                        {latest ? `${latest.kg} kg` : '-'}
                       </td>
                       <td className="font-mono tabular-nums text-secondary">
-                        {adg !== null ? `${adg >= 0 ? '+' : ''}${adg.toFixed(2)} kg/d` : '—'}
+                        {adg !== null ? `${adg >= 0 ? '+' : ''}${adg.toFixed(2)} kg/d` : '-'}
                       </td>
                       <td>
                         <StatusBadge

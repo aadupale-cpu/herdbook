@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Boxes,
   ClipboardList,
   Database,
   Download,
@@ -24,6 +25,7 @@ import { HerdDirectoryView } from './components/HerdDirectoryView.jsx';
 import { AnimalDossierModal } from './components/AnimalDossierModal.jsx';
 import { HealthVetView } from './components/HealthVetView.jsx';
 import { BreedingView } from './components/BreedingView.jsx';
+import { HarvestView } from './components/HarvestView.jsx';
 import { CropsView } from './components/CropsView.jsx';
 
 function loadInitialState() {
@@ -32,9 +34,15 @@ function loadInitialState() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.animals)) {
+        const seed = createSeedState();
         return {
-          ...createSeedState(),
+          ...seed,
           ...parsed,
+          harvestLogs: Array.isArray(parsed.harvestLogs) ? parsed.harvestLogs : seed.harvestLogs,
+          customHarvestProducts:
+            parsed.customHarvestProducts && typeof parsed.customHarvestProducts === 'object'
+              ? parsed.customHarvestProducts
+              : {},
         };
       }
     }
@@ -50,6 +58,7 @@ export default function App() {
   const [selectedAnimalId, setSelectedAnimalId] = useState(null);
   const [registerSignal, setRegisterSignal] = useState(false);
   const [healthSignal, setHealthSignal] = useState(false);
+  const [harvestSignal, setHarvestSignal] = useState(false);
   const [online, setOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [notice, setNotice] = useState('');
   const importInputRef = useRef(null);
@@ -75,7 +84,7 @@ export default function App() {
 
   const flashNotice = (msg) => {
     setNotice(msg);
-    setTimeout(() => setNotice(''), 3200);
+    setTimeout(() => setNotice(''), 3400);
   };
 
   const today = todayISO();
@@ -155,7 +164,7 @@ export default function App() {
       updatedAt: new Date().toISOString(),
       breedingLogs: [log, ...prev.breedingLogs],
     }));
-    flashNotice('Breeding record logged');
+    flashNotice('Breeding / incubation record logged');
   };
 
   const handleUpdateBreedingLog = (id, patch) => {
@@ -166,25 +175,83 @@ export default function App() {
     }));
   };
 
-  const handleRegisterOffspring = (breedingId, newOffspring, birthMeta) => {
+  const handleRegisterBirthEvent = ({
+    existingBreedingId,
+    newBreedingRecord,
+    createdAnimals,
+    birthMeta,
+  }) => {
+    const newIds = createdAnimals.map((a) => a.id);
     setState((prev) => ({
       ...prev,
       updatedAt: new Date().toISOString(),
-      animals: [newOffspring, ...prev.animals],
-      breedingLogs: prev.breedingLogs.map((b) =>
-        b.id === breedingId
-          ? {
-              ...b,
-              outcome: 'Delivered',
-              actualBirthDate: birthMeta.actualBirthDate,
-              liveBorn: birthMeta.liveBorn,
-              notes: birthMeta.notes,
-              offspringIds: [...(b.offspringIds || []), newOffspring.id],
-            }
-          : b
-      ),
+      animals: [...createdAnimals, ...prev.animals],
+      breedingLogs: existingBreedingId
+        ? prev.breedingLogs.map((b) =>
+            b.id === existingBreedingId
+              ? {
+                  ...b,
+                  outcome: 'Delivered',
+                  actualBirthDate: birthMeta.actualBirthDate,
+                  liveBorn: birthMeta.liveBorn,
+                  stillbornOrUnhatched: birthMeta.stillbornOrUnhatched,
+                  avgBirthWeightKg: birthMeta.avgBirthWeightKg,
+                  registrationMode: birthMeta.registrationMode,
+                  notes: birthMeta.notes,
+                  offspringIds: [...(b.offspringIds || []), ...newIds],
+                }
+              : b
+          )
+        : [newBreedingRecord, ...prev.breedingLogs],
     }));
-    flashNotice(`Delivery logged & offspring ${newOffspring.earTag} linked`);
+
+    if (createdAnimals.length > 1) {
+      flashNotice(
+        `Delivery logged: ${birthMeta.liveBorn} alive, ${createdAnimals.length} individual records generated`
+      );
+    } else if (createdAnimals.length === 1) {
+      const only = createdAnimals[0];
+      flashNotice(
+        only.recordType === 'Batch'
+          ? `Logged batch ${only.earTag} (${only.headcount} head) linked to parents`
+          : `Delivery logged & offspring ${only.earTag} linked`
+      );
+    } else {
+      flashNotice(`Delivery counts logged (${birthMeta.liveBorn} alive)`);
+    }
+  };
+
+  const handleAddHarvestLog = (log) => {
+    setState((prev) => ({
+      ...prev,
+      updatedAt: new Date().toISOString(),
+      harvestLogs: [log, ...(prev.harvestLogs || [])],
+    }));
+    flashNotice(`Logged harvest: ${log.quantity} ${log.unit} ${log.productType}`);
+  };
+
+  const handleDeleteHarvestLog = (id) => {
+    setState((prev) => ({
+      ...prev,
+      updatedAt: new Date().toISOString(),
+      harvestLogs: (prev.harvestLogs || []).filter((h) => h.id !== id),
+    }));
+    flashNotice('Harvest log removed');
+  };
+
+  const handleAddCustomProduct = (species, product) => {
+    setState((prev) => {
+      const existing = prev.customHarvestProducts?.[species] || [];
+      return {
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        customHarvestProducts: {
+          ...(prev.customHarvestProducts || {}),
+          [species]: [...existing, product],
+        },
+      };
+    });
+    flashNotice(`Added custom ${species} product: ${product.name}`);
   };
 
   const handleAddCrop = (crop) => {
@@ -252,6 +319,7 @@ export default function App() {
     { id: 'herd', label: 'Herd Directory', icon: ClipboardList, count: state.animals.length },
     { id: 'health', label: 'Health & Vet', icon: Stethoscope, badge: totalAlerts > 0 ? totalAlerts : null },
     { id: 'breeding', label: 'Breeding', icon: HeartPulse },
+    { id: 'harvest', label: 'Harvest', icon: Boxes, count: (state.harvestLogs || []).length },
     { id: 'crops', label: 'Crops', icon: Sprout, count: state.crops.length },
   ];
 
@@ -270,7 +338,7 @@ export default function App() {
                   HERDBOOK
                 </span>
                 <span className="hidden sm:inline text-[10px] font-mono bg-white/10 border border-white/20 px-1.5 py-0.5 rounded-[2px] text-white/85">
-                  LIVESTOCK OPS v2.0
+                  LIVESTOCK OPS v2.1
                 </span>
               </div>
             </div>
@@ -367,6 +435,10 @@ export default function App() {
               setActiveTab('health');
               setHealthSignal(true);
             }}
+            onQuickLogHarvest={() => {
+              setActiveTab('harvest');
+              setHarvestSignal(true);
+            }}
           />
         )}
 
@@ -400,8 +472,23 @@ export default function App() {
             breedingLogs={state.breedingLogs}
             onAddBreedingLog={handleAddBreedingLog}
             onUpdateBreedingLog={handleUpdateBreedingLog}
-            onRegisterOffspring={handleRegisterOffspring}
+            onRegisterBirthEvent={handleRegisterBirthEvent}
             onSelectAnimal={setSelectedAnimalId}
+          />
+        )}
+
+        {activeTab === 'harvest' && (
+          <HarvestView
+            animals={state.animals}
+            healthLogs={state.healthLogs}
+            harvestLogs={state.harvestLogs || []}
+            customHarvestProducts={state.customHarvestProducts || {}}
+            onAddHarvestLog={handleAddHarvestLog}
+            onDeleteHarvestLog={handleDeleteHarvestLog}
+            onAddCustomProduct={handleAddCustomProduct}
+            onSelectAnimal={setSelectedAnimalId}
+            openHarvestModalSignal={harvestSignal}
+            onResetHarvestSignal={() => setHarvestSignal(false)}
           />
         )}
 
@@ -423,8 +510,9 @@ export default function App() {
             <span>HERDBOOK // LOCAL-FIRST LIVESTOCK REGISTRY ({state.farmName})</span>
           </div>
           <span>
-            {state.animals.length} ANIMALS · {state.healthLogs.length} VET LOGS ·{' '}
-            {state.breedingLogs.length} BREEDING · {state.crops.length} CROPS
+            {state.animals.length} PROFILES · {state.healthLogs.length} VET ·{' '}
+            {state.breedingLogs.length} BREEDING · {(state.harvestLogs || []).length} HARVEST ·{' '}
+            {state.crops.length} CROPS
           </span>
         </div>
       </footer>
@@ -436,12 +524,15 @@ export default function App() {
           allAnimals={state.animals}
           healthLogs={state.healthLogs}
           breedingLogs={state.breedingLogs}
+          harvestLogs={state.harvestLogs || []}
+          customHarvestProducts={state.customHarvestProducts || {}}
           onClose={() => setSelectedAnimalId(null)}
           onSelectAnimal={setSelectedAnimalId}
           onUpdateAnimal={handleUpdateAnimal}
           onDeleteAnimal={handleDeleteAnimal}
           onAddWeight={handleAddWeight}
           onAddHealthLog={handleAddHealthLog}
+          onAddHarvestLog={handleAddHarvestLog}
         />
       )}
 

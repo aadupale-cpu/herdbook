@@ -1,17 +1,88 @@
-export const STORAGE_KEY = 'herdbook_pro_v1_state';
+export const STORAGE_KEY = 'herdbook_pro_v2_state';
 
-export const SPECIES_LIST = ['Cattle', 'Swine', 'Goat', 'Sheep', 'Poultry'];
+export const SPECIES_LIST = [
+  'Cattle',
+  'Buffalo',
+  'Swine',
+  'Goat',
+  'Sheep',
+  'Poultry',
+  'Rabbit',
+];
 
-export const GESTATION_DAYS = {
-  Cattle: 283,
-  Swine: 114,
-  Goat: 150,
-  Sheep: 147,
-  Poultry: 21,
+export const SPECIES_META = {
+  Cattle: {
+    gestationDays: 283,
+    eventLabel: 'Calving',
+    offspringTerm: 'Calves',
+    typicalRange: '1-3 calves',
+    tagPrefix: 'BOV',
+    defaultBirthWeightKg: 35,
+    defaultRegMode: 'individual',
+  },
+  Buffalo: {
+    gestationDays: 310,
+    eventLabel: 'Calving',
+    offspringTerm: 'Calves',
+    typicalRange: '1-2 calves',
+    tagPrefix: 'BUF',
+    defaultBirthWeightKg: 36,
+    defaultRegMode: 'individual',
+  },
+  Swine: {
+    gestationDays: 114,
+    eventLabel: 'Farrowing',
+    offspringTerm: 'Piglets',
+    typicalRange: '6-14 piglets',
+    tagPrefix: 'POR',
+    defaultBirthWeightKg: 1.4,
+    defaultRegMode: 'individual',
+  },
+  Goat: {
+    gestationDays: 150,
+    eventLabel: 'Kidding',
+    offspringTerm: 'Kids',
+    typicalRange: '1-3 kids',
+    tagPrefix: 'CAP',
+    defaultBirthWeightKg: 3.4,
+    defaultRegMode: 'individual',
+  },
+  Sheep: {
+    gestationDays: 147,
+    eventLabel: 'Lambing',
+    offspringTerm: 'Lambs',
+    typicalRange: '1-3 lambs',
+    tagPrefix: 'OVI',
+    defaultBirthWeightKg: 4.0,
+    defaultRegMode: 'individual',
+  },
+  Poultry: {
+    gestationDays: 21,
+    eventLabel: 'Hatching',
+    offspringTerm: 'Chicks / Hatchlings',
+    typicalRange: '8-30+ chicks',
+    tagPrefix: 'PLT',
+    defaultBirthWeightKg: 0.04,
+    defaultRegMode: 'batch',
+  },
+  Rabbit: {
+    gestationDays: 31,
+    eventLabel: 'Kindling',
+    offspringTerm: 'Kits',
+    typicalRange: '4-10 kits',
+    tagPrefix: 'RAB',
+    defaultBirthWeightKg: 0.06,
+    defaultRegMode: 'batch',
+  },
 };
 
+export const GESTATION_DAYS = Object.fromEntries(
+  Object.entries(SPECIES_META).map(([k, v]) => [k, v.gestationDays])
+);
+
 export const ANIMAL_STATUSES = ['Active', 'Quarantined', 'Sold', 'Deceased'];
-export const SEX_OPTIONS = ['Female', 'Male', 'Castrated'];
+export const SEX_OPTIONS = ['Female', 'Male', 'Castrated', 'Mixed'];
+export const RECORD_TYPES = ['Individual', 'Batch'];
 
 export const HEALTH_TYPES = [
   'Vaccination',
@@ -21,10 +92,131 @@ export const HEALTH_TYPES = [
   'Deworming',
 ];
 
-export const BREEDING_METHODS = ['Natural Service', 'Artificial Insemination'];
-export const BREEDING_OUTCOMES = ['Pregnant', 'Delivered', 'Scheduled', 'Open'];
+export const BREEDING_METHODS = [
+  'Natural Service',
+  'Artificial Insemination',
+  'Clutch Incubation',
+];
+export const BREEDING_OUTCOMES = ['Pregnant', 'Incubating', 'Delivered', 'Scheduled', 'Open'];
 
 export const CROP_STATUSES = ['Seeded', 'Growing', 'Ready', 'Harvested'];
+
+export const HARVEST_CATEGORIES = [
+  'Renewable / Live',
+  'Terminal / Processing',
+];
+
+export const HARVEST_UNITS = [
+  'kg',
+  'lbs',
+  'liters',
+  'count',
+  'trays',
+  'bales',
+  'grams',
+];
+
+export const HARVEST_GRADES = [
+  'Grade A / Prime',
+  'Grade B / Standard',
+  'Utility / Feed',
+  'Raw / Unprocessed',
+];
+
+export const SPECIES_HARVEST_PRODUCTS = {
+  Cattle: [
+    { name: 'Milk', category: 'Renewable / Live', defaultUnit: 'liters' },
+    { name: 'Manure', category: 'Renewable / Live', defaultUnit: 'kg' },
+    { name: 'Meat (Beef)', category: 'Terminal / Processing', defaultUnit: 'kg' },
+    { name: 'Hides / Leather', category: 'Terminal / Processing', defaultUnit: 'count' },
+    { name: 'Tallow / Fat', category: 'Terminal / Processing', defaultUnit: 'kg' },
+  ],
+  Buffalo: [
+    { name: 'Milk', category: 'Renewable / Live', defaultUnit: 'liters' },
+    { name: 'Manure', category: 'Renewable / Live', defaultUnit: 'kg' },
+    { name: 'Meat (Carabeef)', category: 'Terminal / Processing', defaultUnit: 'kg' },
+    { name: 'Hides / Leather', category: 'Terminal / Processing', defaultUnit: 'count' },
+    { name: 'Tallow / Fat', category: 'Terminal / Processing', defaultUnit: 'kg' },
+  ],
+  Sheep: [
+    { name: 'Wool / Fleece', category: 'Renewable / Live', defaultUnit: 'kg' },
+    { name: 'Milk', category: 'Renewable / Live', defaultUnit: 'liters' },
+    { name: 'Lanolin', category: 'Renewable / Live', defaultUnit: 'kg' },
+    { name: 'Manure', category: 'Renewable / Live', defaultUnit: 'kg' },
+    { name: 'Meat (Lamb / Mutton)', category: 'Terminal / Processing', defaultUnit: 'kg' },
+    { name: 'Pelts / Sheepskin', category: 'Terminal / Processing', defaultUnit: 'count' },
+  ],
+  Goat: [
+    { name: 'Milk', category: 'Renewable / Live', defaultUnit: 'liters' },
+    { name: 'Fiber (Mohair / Cashmere)', category: 'Renewable / Live', defaultUnit: 'kg' },
+    { name: 'Manure', category: 'Renewable / Live', defaultUnit: 'kg' },
+    { name: 'Meat (Chevon)', category: 'Terminal / Processing', defaultUnit: 'kg' },
+    { name: 'Hides', category: 'Terminal / Processing', defaultUnit: 'count' },
+  ],
+  Poultry: [
+    { name: 'Eggs', category: 'Renewable / Live', defaultUnit: 'count' },
+    { name: 'Feathers / Down', category: 'Renewable / Live', defaultUnit: 'kg' },
+    { name: 'Manure (Litter)', category: 'Renewable / Live', defaultUnit: 'kg' },
+    { name: 'Meat', category: 'Terminal / Processing', defaultUnit: 'kg' },
+  ],
+  Swine: [
+    { name: 'Manure', category: 'Renewable / Live', defaultUnit: 'kg' },
+    { name: 'Meat (Pork)', category: 'Terminal / Processing', defaultUnit: 'kg' },
+    { name: 'Lard / Fat', category: 'Terminal / Processing', defaultUnit: 'kg' },
+    { name: 'Hides / Pigskin', category: 'Terminal / Processing', defaultUnit: 'count' },
+    { name: 'Bristles', category: 'Terminal / Processing', defaultUnit: 'kg' },
+  ],
+  Rabbit: [
+    { name: 'Fiber (Angora Wool)', category: 'Renewable / Live', defaultUnit: 'kg' },
+    { name: 'Manure', category: 'Renewable / Live', defaultUnit: 'kg' },
+    { name: 'Meat', category: 'Terminal / Processing', defaultUnit: 'kg' },
+    { name: 'Fur / Pelt', category: 'Terminal / Processing', defaultUnit: 'count' },
+  ],
+};
+
+export function getProductsForSpecies(species, customHarvestProducts = {}) {
+  const base = SPECIES_HARVEST_PRODUCTS[species] || SPECIES_HARVEST_PRODUCTS.Cattle;
+  const custom = Array.isArray(customHarvestProducts?.[species])
+    ? customHarvestProducts[species]
+    : [];
+  const seen = new Set(base.map((p) => p.name.toLowerCase()));
+  const merged = [...base];
+  for (const c of custom) {
+    if (c?.name && !seen.has(c.name.toLowerCase())) {
+      merged.push({ ...c, isCustom: true });
+      seen.add(c.name.toLowerCase());
+    }
+  }
+  return merged;
+}
+
+export function getAnimalHeadcount(animal) {
+  if (!animal) return 0;
+  if (animal.recordType === 'Batch') {
+    const n = parseInt(animal.headcount, 10);
+    return Number.isFinite(n) && n > 0 ? n : 1;
+  }
+  return 1;
+}
+
+export function generateNextTagSeed(animals = [], species = 'Cattle') {
+  const prefix = SPECIES_META[species]?.tagPrefix || 'ANI';
+  let maxNum = 0;
+  const rx = new RegExp(`^${prefix}-(\\d+)$`, 'i');
+  for (const a of animals) {
+    const m = String(a.earTag || '').trim().match(rx);
+    if (m) {
+      const n = parseInt(m[1], 10);
+      if (n > maxNum) maxNum = n;
+    }
+  }
+  const next = maxNum > 0 ? maxNum + 1 : 101;
+  return { prefix, startNumber: next };
+}
+
+export function formatIncrementedTag(prefix, num) {
+  return `${String(prefix || 'ANI').toUpperCase()}-${String(num).padStart(4, '0')}`;
+}
 
 export function uid(prefix = 'rec') {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
@@ -61,7 +253,7 @@ export function daysBetween(fromISO, toISO) {
 }
 
 export function formatDate(iso) {
-  if (!iso) return '—';
+  if (!iso) return '-';
   const [y, m, d] = String(iso).split('-').map(Number);
   if (!y || !m || !d) return iso;
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -160,14 +352,21 @@ export function getAnimalAlerts(animal, healthLogs = [], breedingLogs = [], refI
   }
 
   for (const br of breedingLogs) {
-    if (br.damId !== animal.id || br.outcome !== 'Pregnant' || !br.expectedDueDate) continue;
+    if (
+      br.damId !== animal.id ||
+      (br.outcome !== 'Pregnant' && br.outcome !== 'Incubating') ||
+      !br.expectedDueDate
+    ) {
+      continue;
+    }
     const dueIn = daysBetween(refISO, br.expectedDueDate);
     if (dueIn !== null && dueIn <= 21) {
+      const verb = br.outcome === 'Incubating' ? 'Expected hatch' : 'Expected delivery';
       alerts.push({
         kind: 'breeding',
         severity: dueIn <= 7 ? 'high' : 'medium',
         label: dueIn < 0 ? `Due ${Math.abs(dueIn)}d ago` : `Due in ${dueIn}d`,
-        detail: `Expected delivery ${formatDate(br.expectedDueDate)}`,
+        detail: `${verb} ${formatDate(br.expectedDueDate)}`,
         dueDate: br.expectedDueDate,
       });
     }
@@ -176,10 +375,64 @@ export function getAnimalAlerts(animal, healthLogs = [], breedingLogs = [], refI
   return alerts;
 }
 
+export function summarizeHarvests(harvestLogs = [], windowDays = null, refISO = todayISO()) {
+  const filtered = windowDays
+    ? harvestLogs.filter((h) => {
+        const age = daysBetween(h.date, refISO);
+        return age !== null && age >= 0 && age <= windowDays;
+      })
+    : harvestLogs;
+
+  const byProductUnit = new Map();
+  let renewableCount = 0;
+  let terminalCount = 0;
+
+  for (const h of filtered) {
+    if (h.category === 'Terminal / Processing') terminalCount += 1;
+    else renewableCount += 1;
+
+    const key = `${h.productType}__${h.unit}`;
+    const existing = byProductUnit.get(key) || {
+      productType: h.productType,
+      unit: h.unit,
+      category: h.category,
+      totalQty: 0,
+      entries: 0,
+      speciesSet: new Set(),
+    };
+    existing.totalQty += Number(h.quantity) || 0;
+    existing.entries += 1;
+    if (h.species) existing.speciesSet.add(h.species);
+    byProductUnit.set(key, existing);
+  }
+
+  const totals = Array.from(byProductUnit.values())
+    .map((item) => ({
+      ...item,
+      speciesList: Array.from(item.speciesSet),
+    }))
+    .sort((a, b) => b.entries - a.entries || b.totalQty - a.totalQty);
+
+  return {
+    count: filtered.length,
+    renewableCount,
+    terminalCount,
+    totals,
+  };
+}
+
+export function formatQty(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return '0';
+  return Number.isInteger(num) ? String(num) : num.toFixed(1);
+}
+
 export function buildHerdCSV(animals, healthLogs, refISO = todayISO()) {
   const headers = [
     'EarTag',
     'Name',
+    'RecordType',
+    'Headcount',
     'Species',
     'Breed',
     'Sex',
@@ -204,6 +457,8 @@ export function buildHerdCSV(animals, healthLogs, refISO = todayISO()) {
     return [
       a.earTag,
       a.name,
+      a.recordType || 'Individual',
+      getAnimalHeadcount(a),
       a.species,
       a.breed,
       a.sex,
@@ -216,6 +471,44 @@ export function buildHerdCSV(animals, healthLogs, refISO = todayISO()) {
       adg !== null ? adg.toFixed(3) : '',
       alerts,
       a.notes,
+    ]
+      .map(esc)
+      .join(',');
+  });
+  return [headers.join(','), ...rows].join('\n');
+}
+
+export function buildHarvestCSV(harvestLogs, animals = []) {
+  const animalById = Object.fromEntries(animals.map((a) => [a.id, a]));
+  const headers = [
+    'Date',
+    'AnimalOrGroupTag',
+    'AnimalOrGroupName',
+    'Species',
+    'ProductType',
+    'Category',
+    'Quantity',
+    'Unit',
+    'QualityGrade',
+    'Notes',
+  ];
+  const esc = (v) => {
+    const s = v === null || v === undefined ? '' : String(v);
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const rows = harvestLogs.map((h) => {
+    const ani = animalById[h.animalId];
+    return [
+      h.date,
+      ani?.earTag || h.animalTag || '',
+      ani?.name || h.animalName || '',
+      h.species || ani?.species || '',
+      h.productType,
+      h.category,
+      h.quantity,
+      h.unit,
+      h.grade || '',
+      h.notes || '',
     ]
       .map(esc)
       .join(',');

@@ -1,0 +1,16 @@
+HerdBook v2.1: Offline Livestock & Farm Operations Tracker
+
+Swipe through real screenshots from the redesigned HerdBook web app.
+
+What is built inside HerdBook:
+- Strict 4-color utilitarian UI (#16324F navy, #64748B steel gray, #F4F6F8 off-white, #D97706 amber alerts) built with React 18, Vite 6, Tailwind CSS, and Lucide icons
+- Comprehensive livestock registry covering Cattle, Buffalo, Swine, Goat, Sheep, Poultry, and Rabbit with individual ear-tag profiles and batch/flock tracking
+- Weight history charts, Average Daily Gain (ADG), Sire/Dam/Offspring lineage, and veterinary logs with automatic meat and milk withdrawal countdowns
+- Multi-offspring birthing and hatching logs supporting both small births (1-3 calves/kids/lambs) and large litters or clutches (piglets, kits, poultry hatches), with bulk auto-incremented ear tags or linked batch creation
+- Animal harvest and production ledger tracking Renewable/Live outputs (milk, eggs, wool, fiber, manure) and Terminal/Processing yields (meat, hides, pelts, tallow, lard) plus custom species products
+- Lightweight crop and forage plot log, CSV exports, and offline localStorage + JSON backup/restore
+
+Try it live: https://aadupale-cpu.github.io/herdbook/
+Source code: https://github.com/aadupale-cpu/herdbook
+
+#HerdBook #LivestockManagement #AgTech #ReactJS #OfflineFirst #FarmOperations #ViteJS

@@ -32,10 +32,15 @@ export function animalStatusTone(status) {
 }
 
 export function breedingOutcomeTone(outcome) {
-  if (outcome === 'Pregnant') return 'accent';
+  if (outcome === 'Pregnant' || outcome === 'Incubating') return 'accent';
   if (outcome === 'Delivered') return 'primary';
   if (outcome === 'Scheduled') return 'neutral';
   return 'secondary';
+}
+
+export function harvestCategoryTone(category) {
+  if (category === 'Terminal / Processing') return 'accent';
+  return 'primary';
 }
 
 export function cropStatusTone(status) {
