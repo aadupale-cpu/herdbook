@@ -1,0 +1,167 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================================
+ * HERDBOOK STRICT 4-COLOR Y2K CORPORATE / UTILITARIAN DESIGN TOKENS
+ * 1. Primary   (#16324F): Deep Slate Navy (headers, nav, primary actions, text)
+ * 2. Secondary (#64748B): Muted Steel Gray (borders, metadata, chrome rails)
+ * 3. Surface   (#F4F6F8): Crisp Cool Off-White (canvas, zebra rows, inputs)
+ * 4. Accent    (#D97706): Sharp Amber (alerts, withdrawal flags, key KPIs)
+ * ============================================================================ */
+:root {
+  --hb-primary: #16324F;
+  --hb-primary-rgb: 22 50 79;
+  --hb-secondary: #64748B;
+  --hb-secondary-rgb: 100 116 139;
+  --hb-surface: #F4F6F8;
+  --hb-surface-rgb: 244 246 248;
+  --hb-accent: #D97706;
+  --hb-accent-rgb: 217 119 6;
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--hb-surface);
+    color: var(--hb-primary);
+    font-feature-settings: "tnum" 1;
+  }
+}
+
+@layer components {
+  /* Subtle Y2K corporate metallic header & panel strips using ONLY the 4-color system */
+  .hb-chrome-bar {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 246, 248, 0.96) 55%, rgba(100, 116, 139, 0.14) 100%);
+    border-bottom: 1px solid rgba(100, 116, 139, 0.38);
+  }
+
+  .hb-navy-bar {
+    background: linear-gradient(180deg, #1d3f63 0%, #16324F 58%, #11273e 100%);
+    border-bottom: 1px solid rgba(100, 116, 139, 0.45);
+  }
+
+  .hb-panel {
+    background: #ffffff;
+    border: 1px solid rgba(100, 116, 139, 0.34);
+    box-shadow: 0 1px 2px rgba(22, 50, 79, 0.06);
+  }
+
+  .hb-panel-inset {
+    background: var(--hb-surface);
+    border: 1px solid rgba(100, 116, 139, 0.3);
+  }
+
+  .hb-input {
+    width: 100%;
+    background: #ffffff;
+    border: 1px solid rgba(100, 116, 139, 0.45);
+    color: var(--hb-primary);
+    font-size: 0.8125rem;
+    padding: 0.42rem 0.6rem;
+    border-radius: 3px;
+    outline: none;
+    transition: border-color 120ms ease, box-shadow 120ms ease;
+  }
+
+  .hb-input:focus {
+    border-color: var(--hb-primary);
+    box-shadow: 0 0 0 2px rgba(22, 50, 79, 0.14);
+  }
+
+  .hb-btn-primary {
+    background: linear-gradient(180deg, #1d4065 0%, #16324F 100%);
+    color: #ffffff;
+    border: 1px solid #0f243a;
+    border-radius: 3px;
+    font-weight: 600;
+    font-size: 0.78rem;
+    padding: 0.44rem 0.8rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: opacity 120ms ease, background 120ms ease;
+  }
+
+  .hb-btn-primary:hover {
+    background: #1d4065;
+  }
+
+  .hb-btn-secondary {
+    background: linear-gradient(180deg, #ffffff 0%, #f4f6f8 100%);
+    color: var(--hb-primary);
+    border: 1px solid rgba(100, 116, 139, 0.5);
+    border-radius: 3px;
+    font-weight: 600;
+    font-size: 0.78rem;
+    padding: 0.44rem 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background 120ms ease, border-color 120ms ease;
+  }
+
+  .hb-btn-secondary:hover {
+    background: #e9eef3;
+    border-color: var(--hb-primary);
+  }
+
+  .hb-btn-accent {
+    background: var(--hb-accent);
+    color: #ffffff;
+    border: 1px solid #b45309;
+    border-radius: 3px;
+    font-weight: 600;
+    font-size: 0.78rem;
+    padding: 0.44rem 0.8rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .hb-btn-accent:hover {
+    opacity: 0.92;
+  }
+
+  .hb-table th {
+    background: linear-gradient(180deg, #f8fafc 0%, #eef2f6 100%);
+    color: var(--hb-primary);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    border-bottom: 1px solid rgba(100, 116, 139, 0.4);
+    padding: 0.55rem 0.75rem;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .hb-table td {
+    padding: 0.58rem 0.75rem;
+    border-bottom: 1px solid rgba(100, 116, 139, 0.18);
+    font-size: 0.8125rem;
+    vertical-align: middle;
+  }
+
+  .hb-table tbody tr:nth-child(even) {
+    background-color: rgba(244, 246, 248, 0.65);
+  }
+
+  .hb-table tbody tr:hover {
+    background-color: rgba(22, 50, 79, 0.05);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
